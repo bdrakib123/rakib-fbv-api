@@ -12,6 +12,7 @@ from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
 import yt_dlp
+import imageio_ffmpeg
 from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.responses import JSONResponse, StreamingResponse
 
@@ -23,6 +24,7 @@ API_KEY = os.getenv("API_KEY", "").strip()
 MAX_DURATION = int(os.getenv("MAX_DURATION", "1800"))
 MAX_VIDEO_BYTES = int(os.getenv("MAX_VIDEO_BYTES", str(150 * 1024 * 1024)))
 EXTRACTION_TIMEOUT = int(os.getenv("EXTRACTION_TIMEOUT", "75"))
+FFMPEG_EXE = imageio_ffmpeg.get_ffmpeg_exe()
 
 app = FastAPI(
     title=APP_NAME,
@@ -111,7 +113,9 @@ def ydl_options() -> dict:
         "socket_timeout": 25,
         "retries": 1,
         "fragment_retries": 1,
-        "format": "best[ext=mp4]/best",
+        "format": "bestvideo*+bestaudio/best",
+        "merge_output_format": "mp4",
+        "ffmpeg_location": FFMPEG_EXE,
         "max_filesize": MAX_VIDEO_BYTES,
         "cachedir": False,
     }
