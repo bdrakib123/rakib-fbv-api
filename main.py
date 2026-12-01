@@ -121,6 +121,51 @@ def ydl_options() -> dict:
     }
 
 
+def extract_soundtrack_metadata(info: dict) -> dict | None:
+    """Collect soundtrack metadata exposed by yt-dlp's Facebook extractor.
+
+    Facebook's GraphQL/player payloads may nest soundtrack data at different
+    levels. Keep this bounded and return metadata only (never media URLs).
+    """
+    wanted = {
+        "id",
+        "type",
+        "track_title",
+        "title",
+        "artist_name",
+        "artist",
+        "music_album_art_uri",
+        "is_original_audio_on_facebook",
+        "is_original_audio",
+        "audio_unavailable",
+        "is_audio_unavailable",
+    }
+    found: dict = {}
+    visited = 0
+
+    def walk(value, depth: int = 0) -> None:
+        nonlocal visited
+        if depth > 8 or visited > 5000 or not isinstance(value, (dict, list)):
+            return
+        if isinstance(value, dict):
+            visited += len(value)
+            for key, item in value.items():
+                if key in wanted and isinstance(item, (str, int, float, bool)):
+                    found[key] = item
+                if key in {"soundtrack_info", "music_info", "music_metadata"} and isinstance(item, dict):
+                    walk(item, depth + 1)
+                elif isinstance(item, (dict, list)):
+                    walk(item, depth + 1)
+        else:
+            visited += len(value)
+            for item in value:
+                if isinstance(item, (dict, list)):
+                    walk(item, depth + 1)
+
+    walk(info)
+    return found or None
+
+
 def extract_info(url: str) -> dict:
     try:
         with yt_dlp.YoutubeDL(ydl_options()) as downloader:
@@ -200,6 +245,8 @@ def extract_info(url: str) -> dict:
             }
         )
 
+    soundtrack = extract_soundtrack_metadata(info)
+
     return {
         "title": info.get("title") or "Facebook video",
         "thumbnail": info.get("thumbnail"),
@@ -210,6 +257,8 @@ def extract_info(url: str) -> dict:
         "audio_formats": audio_formats[:12],
         "has_separate_audio": bool(audio_formats),
         "has_audio_in_video": any(item.get("has_audio") for item in formats),
+        "soundtrack": soundtrack,
+        "has_soundtrack_metadata": bool(soundtrack),
     }
 
 
