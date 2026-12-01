@@ -113,7 +113,7 @@ def ydl_options() -> dict:
         "socket_timeout": 25,
         "retries": 1,
         "fragment_retries": 1,
-        "format": "bestvideo*+bestaudio/best",
+        "format": "bestvideo+bestaudio/best",
         "merge_output_format": "mp4",
         "ffmpeg_location": FFMPEG_EXE,
         "max_filesize": MAX_VIDEO_BYTES,
