@@ -140,11 +140,31 @@ def extract_info(url: str) -> dict:
         raise HTTPException(status_code=413, detail="Video duration exceeds the API limit")
 
     formats = []
+    audio_formats = []
     for item in info.get("formats") or []:
         media_url = item.get("url")
         if not media_url or not media_url.startswith("https://"):
             continue
-        if item.get("vcodec") == "none":
+
+        vcodec = item.get("vcodec")
+        acodec = item.get("acodec")
+        filesize = item.get("filesize") or item.get("filesize_approx")
+
+        # Keep audio-only formats in diagnostics instead of silently discarding
+        # them. Do not expose their temporary media URLs in the API response.
+        if vcodec == "none" and acodec and acodec != "none":
+            audio_formats.append(
+                {
+                    "format_id": item.get("format_id"),
+                    "ext": item.get("ext"),
+                    "acodec": acodec,
+                    "abr": item.get("abr"),
+                    "filesize": filesize,
+                }
+            )
+            continue
+
+        if vcodec == "none":
             continue
 
         height = item.get("height")
@@ -155,12 +175,16 @@ def extract_info(url: str) -> dict:
                 "format_id": item.get("format_id"),
                 "ext": item.get("ext"),
                 "height": height,
-                "filesize": item.get("filesize") or item.get("filesize_approx"),
+                "vcodec": vcodec,
+                "acodec": acodec,
+                "has_audio": bool(acodec and acodec != "none"),
+                "filesize": filesize,
                 "url": media_url,
             }
         )
 
     formats.sort(key=lambda item: item.get("height") or 0, reverse=True)
+    audio_formats.sort(key=lambda item: item.get("abr") or 0, reverse=True)
     if not formats and not info.get("url"):
         raise HTTPException(status_code=422, detail="No downloadable video format was found")
 
@@ -183,6 +207,9 @@ def extract_info(url: str) -> dict:
         "uploader": info.get("uploader") or info.get("channel"),
         "id": info.get("id"),
         "formats": formats[:12],
+        "audio_formats": audio_formats[:12],
+        "has_separate_audio": bool(audio_formats),
+        "has_audio_in_video": any(item.get("has_audio") for item in formats),
     }
 
 
