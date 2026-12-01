@@ -1,4 +1,4 @@
 fastapi>=0.115,<1
 uvicorn[standard]>=0.34,<1
-yt-dlp
+yt-dlp[default,curl-cffi]
 imageio-ffmpeg>=0.6,<1
