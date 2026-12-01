@@ -118,6 +118,7 @@ def ydl_options() -> dict:
         "ffmpeg_location": FFMPEG_EXE,
         "max_filesize": MAX_VIDEO_BYTES,
         "cachedir": False,
+        "impersonate": "chrome",
     }
 
 
@@ -171,7 +172,7 @@ def extract_info(url: str) -> dict:
         with yt_dlp.YoutubeDL(ydl_options()) as downloader:
             info = downloader.extract_info(url, download=False)
     except Exception as exc:
-        logger.warning("Facebook metadata extraction failed: %s", type(exc).__name__)
+        logger.warning("Facebook metadata extraction failed (%s): %s", type(exc).__name__, str(exc)[:500])
         raise HTTPException(
             status_code=422,
             detail="Could not extract this video. It may be private, unavailable, or unsupported by the current extractor.",
@@ -339,7 +340,7 @@ def facebook_download(
         shutil.rmtree(temp_dir, ignore_errors=True)
         raise
     except Exception as exc:
-        logger.warning("Facebook download failed: %s", type(exc).__name__)
+        logger.warning("Facebook download failed (%s): %s", type(exc).__name__, str(exc)[:500])
         shutil.rmtree(temp_dir, ignore_errors=True)
         raise HTTPException(
             status_code=422,
